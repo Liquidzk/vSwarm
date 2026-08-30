@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	grpcClients "github.com/vhive-serverless/vSwarm-proto/grpcclient"
+)
 
 func TestReplyIndicatesFailure(t *testing.T) {
 	tests := []struct {
@@ -19,5 +23,13 @@ func TestReplyIndicatesFailure(t *testing.T) {
 				t.Fatalf("replyIndicatesFailure(%q) = %v, want %v", test.reply, got, test.want)
 			}
 		})
+	}
+}
+
+func TestRequestInputFixedBypassesGenerator(t *testing.T) {
+	got := requestInput("fixed", "allow", "default", nil)
+	want := (grpcClients.Input{Value: "allow", Method: "default"})
+	if got != want {
+		t.Fatalf("requestInput(fixed) = %#v, want %#v", got, want)
 	}
 }

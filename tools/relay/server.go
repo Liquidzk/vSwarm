@@ -62,7 +62,7 @@ var (
 
 	lowerBound       = flag.Int("lowerBound", 1, "Lower bound while generating input")
 	upperBound       = flag.Int("upperBound", 10, "Upper bound while generating input")
-	generatorString  = flag.String("generator", "unique", "Generator type (unique / linear / random)")
+	generatorString  = flag.String("generator", "unique", "Generator type (fixed / unique / linear / random)")
 	value            = flag.String("value", "helloWorld", "String input to pass to benchmark")
 	functionMethod   = flag.String("function-method", "default", "Which method of benchmark to invoke")
 	verbose          = flag.Bool("verbose", false, "Enable verbose log printing")
@@ -76,6 +76,13 @@ var (
 
 func replyIndicatesFailure(reply string) bool {
 	return strings.Contains(reply, "Error:") || strings.Contains(reply, "Failed")
+}
+
+func requestInput(generatorType, fixedValue, method string, generator grpcClients.Generator) grpcClients.Input {
+	if generatorType == "fixed" {
+		return grpcClients.Input{Value: fixedValue, Method: method}
+	}
+	return generator.Next()
 }
 
 func isDebuggingEnabled() bool {
@@ -121,12 +128,17 @@ func main() {
 	// Configure the Input generator
 	inputGenerator = grpcClient.GetGenerator()
 	switch *generatorString {
+	case "fixed":
+		// The fixed input bypasses workload-specific generators. Some generators,
+		// such as AuthGenerator, intentionally replace their configured value.
 	case "unique":
 		inputGenerator.SetGenerator(grpcClients.Unique)
 	case "linear":
 		inputGenerator.SetGenerator(grpcClients.Linear)
 	case "random":
 		inputGenerator.SetGenerator(grpcClients.Random)
+	default:
+		log.Fatalf("Unknown generator %q; allowed values are fixed, unique, linear, random", *generatorString)
 	}
 	inputGenerator.SetValue(*value)
 	inputGenerator.SetLowerBound(*lowerBound)
@@ -164,7 +176,7 @@ func main() {
 func (s *server) SayHello(ctx context.Context, in *pb.HelloRequest) (*pb.HelloReply, error) {
 
 	// Create new packet
-	pkt := inputGenerator.Next()
+	pkt := requestInput(*generatorString, *value, *functionMethod, inputGenerator)
 	log.Debugf("Send to func: %s\n", pkt)
 
 	startTime := time.Now()
